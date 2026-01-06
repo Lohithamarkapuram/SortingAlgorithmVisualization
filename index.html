@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SortViz - Pause & Resume</title>
+    <style>
+        /* --- 1. RESET & CLEAN BACKGROUND --- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: #f4f6f8; 
+            color: #333;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* --- 2. HEADER --- */
+        header {
+            background-color: #ffffff;
+            height: 80px;
+            padding: 0 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #e1e4e8;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+            z-index: 100;
+        }
+
+        .brand {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: #2c3e50;
+            letter-spacing: -0.5px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 30px;
+            align-items: center;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .control-group label {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #555;
+        }
+
+        /* --- 3. CUSTOM DROPDOWN --- */
+        .custom-select-wrapper {
+            position: relative;
+            width: 160px;
+            cursor: pointer;
+        }
+
+        .custom-select-trigger {
+            padding: 8px 12px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            background: #f8f9fa;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: #333;
+        }
+
+        .arrow {
+            width: 6px;
+            height: 6px;
+            border-bottom: 2px solid #555;
+            border-right: 2px solid #555;
+            transform: rotate(45deg);
+            margin-top: -3px;
+        }
+
+        .custom-select-wrapper.open .arrow {
+            transform: rotate(-135deg);
+            margin-top: 3px;
+        }
+
+        .custom-options {
+            position: absolute;
+            top: 110%;
+            left: 0;
+            width: 100%;
+            display: none;
+            flex-direction: column;
+            background: #fff;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            z-index: 20;
+        }
+
+        .custom-select-wrapper.open .custom-options {
+            display: flex;
+        }
+
+        .custom-option {
+            padding: 10px 15px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: background 0.1s;
+        }
+
+        .custom-option:hover {
+            background-color: #f1f3f5;
+        }
+
+        .custom-option.selected {
+            background-color: #e9ecef;
+            font-weight: 600;
+        }
+
+        /* --- 4. SLIDERS & BUTTONS --- */
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100px;
+            height: 4px;
+            background: #d1d5db;
+            border-radius: 2px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #333;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .actions { display: flex; gap: 12px; }
+
+        button {
+            padding: 8px 20px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+            min-width: 90px; /* Ensure buttons don't resize too much on text change */
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background-color: #fff;
+            border: 1px solid #d1d5db;
+            color: #333;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background-color: #f8f9fa;
+            border-color: #b0b5bd;
+        }
+
+        .btn-primary {
+            background-color: #2c3e50;
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background-color: #1a252f;
+        }
+
+        /* PAUSE / RESUME STYLES */
+        .btn-pause {
+            background-color: #ffc107; /* Yellow/Orange */
+            color: #333;
+        }
+        .btn-pause:hover:not(:disabled) {
+            background-color: #e0a800;
+        }
+
+        .btn-resume {
+            background-color: #28a745; /* Green */
+            color: white;
+        }
+        .btn-resume:hover:not(:disabled) {
+            background-color: #218838;
+        }
+
+        /* --- 5. MAIN CONTAINER --- */
+        main {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            align-content: center;
+            padding: 20px 40px;
+            flex-wrap: wrap;
+            gap: 12px;
+            overflow-y: auto;
+        }
+
+        /* --- 6. NUMBER BLOCKS --- */
+        .block {
+            width: 60px;
+            height: 60px;
+            background: #ffffff;
+            border: 1px solid #ced4da;
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #495057;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            transition: all 0.3s ease;
+        }
+
+        .block.compare {
+            background-color: #fff3cd;
+            border-color: #ffc107;
+            color: #856404;
+            transform: scale(1.1);
+            z-index: 10;
+        }
+
+        .block.swap {
+            background-color: #f8d7da;
+            border-color: #dc3545;
+            color: #721c24;
+            transform: translateY(-8px) scale(1.1);
+            z-index: 10;
+        }
+
+        .block.sorted {
+            background-color: #d4edda;
+            border-color: #28a745;
+            color: #155724;
+        }
+
+        /* --- 7. STATUS PANEL --- */
+        #status-panel {
+            background-color: #ffffff;
+            border-top: 1px solid #e1e4e8;
+            padding: 30px;
+            text-align: center;
+            font-size: 1.1rem;
+            color: #555;
+            display: block;
+        }
+        
+        #status-panel b {
+            color: #2c3e50;
+        }
+
+        .highlight-num {
+            display: inline-block;
+            background: #e9ecef;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: bold;
+            color: #333;
+            margin: 0 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="brand">SortViz</div>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label>Algorithm:</label>
+                <div class="custom-select-wrapper" id="algo-wrapper">
+                    <div class="custom-select-trigger">
+                        <span id="current-algo-text">Bubble Sort</span>
+                        <div class="arrow"></div>
+                    </div>
+                    <div class="custom-options">
+                        <span class="custom-option selected" data-value="bubble">Bubble Sort</span>
+                        <span class="custom-option" data-value="selection">Selection Sort</span>
+                        <span class="custom-option" data-value="insertion">Insertion Sort</span>
+                        <span class="custom-option" data-value="quick">Quick Sort</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label>Count</label>
+                <input type="range" id="array-size" min="5" max="25" value="10">
+            </div>
+
+            <div class="control-group">
+                <label>Speed</label>
+                <input type="range" id="speed" min="1" max="100" value="50">
+            </div>
+        </div>
+
+        <div class="actions">
+            <button id="generate-btn" class="btn-secondary">Shuffle</button>
+            <button id="sort-btn" class="btn-primary">Sort</button>
+            <button id="pause-btn" class="btn-pause" disabled>Pause</button>
+        </div>
+    </header>
+
+    <main id="container">
+    </main>
+
+    <div id="status-panel">
+        Ready. Click "Sort" to begin.
+    </div>
+
+    <script>
+        const container = document.getElementById("container");
+        const sizeSlider = document.getElementById("array-size");
+        const speedSlider = document.getElementById("speed");
+        const generateBtn = document.getElementById("generate-btn");
+        const sortBtn = document.getElementById("sort-btn");
+        const pauseBtn = document.getElementById("pause-btn");
+        const statusPanel = document.getElementById("status-panel");
+        
+        const algoWrapper = document.getElementById("algo-wrapper");
+        const algoTrigger = algoWrapper.querySelector(".custom-select-trigger");
+        const algoText = document.getElementById("current-algo-text");
+        const algoOptions = algoWrapper.querySelectorAll(".custom-option");
+        
+        let currentAlgo = "bubble";
+        let blocks = [];
+        let isSorting = false;
+        let isPaused = false;
+        let abortController = false; // Flag to kill current sort
+
+        function setStatus(text) {
+            statusPanel.innerHTML = text;
+        }
+
+        // --- DROPDOWN LOGIC ---
+        algoTrigger.addEventListener('click', (e) => {
+            if(isSorting) return;
+            algoWrapper.classList.toggle('open');
+            e.stopPropagation();
+        });
+
+        algoOptions.forEach(option => {
+            option.addEventListener('click', function() {
+                if(isSorting) return;
+                algoOptions.forEach(opt => opt.classList.remove('selected'));
+                this.classList.add('selected');
+                currentAlgo = this.getAttribute('data-value');
+                algoText.textContent = this.textContent;
+                algoWrapper.classList.remove('open');
+            });
+        });
+
+        window.addEventListener('click', (e) => {
+            if (!algoWrapper.contains(e.target)) {
+                algoWrapper.classList.remove('open');
+            }
+        });
+
+        // --- HELPERS (PAUSE LOGIC IS HERE) ---
+        
+        // This sleep function waits for `ms` milliseconds,
+        // BUT it also traps execution in a while loop if `isPaused` is true.
+        async function sleep(ms) {
+            // 1. Regular Delay
+            await new Promise(resolve => setTimeout(resolve, ms));
+
+            // 2. Pause Trap (Poll every 50ms)
+            while (isPaused) {
+                if (abortController) return; // Escape hatch if reset/shuffle clicked
+                await new Promise(resolve => setTimeout(resolve, 50));
+            }
+        }
+
+        function getDelay() {
+            return 2000 / (parseInt(speedSlider.value)); 
+        }
+
+        function generateArray(size = 10) {
+            // If running, we abort current operation first
+            if (isSorting) {
+                abortController = true;
+                isPaused = false; // Unpause to let loop break
+                isSorting = false;
+                resetControls(); // Reset buttons immediately
+                // Wait small tick to ensure loops broke? 
+                // In a single-threaded JS, setting flag is usually enough for next microtask
+            }
+
+            container.innerHTML = "";
+            blocks = [];
+            setStatus("Ready. Click <b>Sort</b> to start!");
+
+            for (let i = 0; i < size; i++) {
+                const value = Math.floor(Math.random() * 99) + 1;
+                const block = document.createElement("div");
+                block.classList.add("block");
+                block.innerText = value;
+                block.dataset.value = value;
+                container.appendChild(block);
+                blocks.push(block);
+            }
+        }
+
+        async function swap(el1, el2) {
+            const val1 = el1.innerText;
+            const val2 = el2.innerText;
+            el1.innerText = val2;
+            el2.innerText = val1;
+            el1.dataset.value = val2;
+            el2.dataset.value = val1;
+        }
+
+        // --- ALGORITHMS ---
+        // Note: No need to check `isPaused` manually here, `sleep` handles it!
+
+        async function bubbleSort() {
+            setStatus("Starting <b>Bubble Sort</b>...");
+            await sleep(1000);
+
+            for (let i = 0; i < blocks.length; i++) {
+                for (let j = 0; j < blocks.length - i - 1; j++) {
+                    if (abortController) return; 
+
+                    const val1 = parseInt(blocks[j].dataset.value);
+                    const val2 = parseInt(blocks[j+1].dataset.value);
+
+                    blocks[j].classList.add("compare");
+                    blocks[j+1].classList.add("compare");
+                    
+                    setStatus(`Comparing <span class='highlight-num'>${val1}</span> and <span class='highlight-num'>${val2}</span>`);
+                    await sleep(getDelay());
+
+                    if (val1 > val2) {
+                        setStatus(`<span class='highlight-num'>${val1}</span> > <span class='highlight-num'>${val2}</span>. Swapping.`);
+                        
+                        blocks[j].classList.remove("compare");
+                        blocks[j+1].classList.remove("compare");
+                        blocks[j].classList.add("swap");
+                        blocks[j+1].classList.add("swap");
+                        
+                        await sleep(getDelay());
+                        await swap(blocks[j], blocks[j+1]);
+                        
+                        blocks[j].classList.remove("swap");
+                        blocks[j+1].classList.remove("swap");
+                    } else {
+                        setStatus(`Order is correct.`);
+                        blocks[j].classList.remove("compare");
+                        blocks[j+1].classList.remove("compare");
+                    }
+                }
+                blocks[blocks.length - i - 1].classList.add("sorted");
+            }
+            blocks[0].classList.add("sorted");
+            setStatus("Array is sorted!");
+        }
+
+        async function selectionSort() {
+            setStatus("Starting <b>Selection Sort</b>...");
+            await sleep(1000);
+
+            for (let i = 0; i < blocks.length; i++) {
+                if (abortController) return;
+
+                let minIndex = i;
+                blocks[i].classList.add("compare");
+                setStatus(`Looking for minimum starting from index ${i}...`);
+
+                for (let j = i + 1; j < blocks.length; j++) {
+                    if (abortController) return;
+
+                    blocks[j].classList.add("compare");
+                    await sleep(getDelay() / 2);
+
+                    const valJ = parseInt(blocks[j].dataset.value);
+                    const valMin = parseInt(blocks[minIndex].dataset.value);
+
+                    if (valJ < valMin) {
+                        if (minIndex !== i) blocks[minIndex].classList.remove("swap");
+                        minIndex = j;
+                        blocks[minIndex].classList.add("swap");
+                        setStatus(`Found new minimum: <span class='highlight-num'>${valJ}</span>`);
+                        await sleep(getDelay());
+                    } else {
+                        blocks[j].classList.remove("compare");
+                    }
+                }
+
+                if (minIndex !== i) {
+                     setStatus(`Moving minimum <span class='highlight-num'>${blocks[minIndex].innerText}</span> to sorted position.`);
+                     await swap(blocks[i], blocks[minIndex]);
+                }
+                
+                blocks[minIndex].classList.remove("swap");
+                blocks[i].classList.remove("compare");
+                blocks[i].classList.add("sorted");
+                await sleep(getDelay());
+            }
+            setStatus("Array is sorted!");
+        }
+
+        async function insertionSort() {
+            setStatus("Starting <b>Insertion Sort</b>...");
+            blocks[0].classList.add("sorted");
+            await sleep(1000);
+
+            for (let i = 1; i < blocks.length; i++) {
+                if (abortController) return;
+                let j = i;
+                let currentVal = blocks[i].dataset.value;
+                blocks[i].classList.add("compare");
+                setStatus(`Inserting <span class='highlight-num'>${currentVal}</span> into sorted list.`);
+                await sleep(getDelay());
+
+                while (j > 0 && parseInt(blocks[j].dataset.value) < parseInt(blocks[j-1].dataset.value)) {
+                    if (abortController) return;
+                    blocks[j].classList.add("swap");
+                    blocks[j-1].classList.add("swap");
+                    await sleep(getDelay());
+                    await swap(blocks[j], blocks[j-1]);
+                    
+                    blocks[j].classList.remove("swap");
+                    blocks[j-1].classList.remove("swap");
+                    j--;
+                }
+                
+                for(let k=0; k<=i; k++) blocks[k].classList.add("sorted");
+                await sleep(getDelay());
+            }
+            setStatus("Array is sorted!");
+        }
+
+        async function partition(low, high) {
+            if (abortController) return -1;
+
+            let pivot = blocks[high];
+            let pivotVal = pivot.innerText;
+            setStatus(`Partitioning with Pivot: <span class='highlight-num'>${pivotVal}</span>`);
+            
+            let i = low - 1;
+            pivot.classList.add("swap"); 
+
+            for (let j = low; j <= high - 1; j++) {
+                if (abortController) return -1;
+                blocks[j].classList.add("compare");
+                await sleep(getDelay());
+                
+                if (parseInt(blocks[j].dataset.value) < parseInt(pivot.dataset.value)) {
+                    i++;
+                    await swap(blocks[i], blocks[j]);
+                }
+                blocks[j].classList.remove("compare");
+            }
+            await swap(blocks[i + 1], blocks[high]);
+            pivot.classList.remove("swap");
+            return i + 1;
+        }
+
+        async function quickSortRecursive(low, high) {
+            if (abortController) return;
+
+            if (low < high) {
+                let pi = await partition(low, high);
+                if (pi === -1) return;
+
+                blocks[pi].classList.add("sorted");
+                await quickSortRecursive(low, pi - 1);
+                await quickSortRecursive(pi + 1, high);
+            } else if (low === high) {
+                blocks[low].classList.add("sorted");
+            }
+        }
+
+        async function runQuickSort() {
+            setStatus("Starting <b>Quick Sort</b>...");
+            await sleep(1000);
+            await quickSortRecursive(0, blocks.length - 1);
+            if (!abortController) {
+                blocks.forEach(b => b.classList.add("sorted"));
+                setStatus("Array is sorted!");
+            }
+        }
+
+        // --- BUTTON HANDLERS ---
+
+        function togglePause() {
+            if (!isSorting) return;
+
+            if (isPaused) {
+                // Resume
+                isPaused = false;
+                pauseBtn.innerText = "Pause";
+                pauseBtn.classList.remove("btn-resume");
+                pauseBtn.classList.add("btn-pause");
+                setStatus("Resuming...");
+            } else {
+                // Pause
+                isPaused = true;
+                pauseBtn.innerText = "Resume";
+                pauseBtn.classList.remove("btn-pause");
+                pauseBtn.classList.add("btn-resume");
+                setStatus("<b>Paused.</b> Click Resume to continue.");
+            }
+        }
+
+        function resetControls() {
+            isPaused = false;
+            pauseBtn.innerText = "Pause";
+            pauseBtn.classList.remove("btn-resume");
+            pauseBtn.classList.add("btn-pause");
+            pauseBtn.disabled = true;
+            generateBtn.disabled = false;
+            sortBtn.disabled = false;
+        }
+
+        async function startSort() {
+            if (isSorting) return;
+            
+            isSorting = true;
+            abortController = false; // Reset abort
+            generateBtn.disabled = false; // Keep enabled to allow reset
+            sortBtn.disabled = true;
+            pauseBtn.disabled = false; // Enable pause
+            
+            if (currentAlgo === "bubble") await bubbleSort();
+            if (currentAlgo === "selection") await selectionSort();
+            if (currentAlgo === "insertion") await insertionSort();
+            if (currentAlgo === "quick") await runQuickSort();
+
+            if (!abortController) {
+                isSorting = false;
+                resetControls();
+            }
+        }
+
+        // Init
+        window.onload = () => generateArray(parseInt(sizeSlider.value));
+        
+        // Listeners
+        generateBtn.addEventListener("click", () => generateArray(parseInt(sizeSlider.value)));
+        sizeSlider.addEventListener("input", () => generateArray(parseInt(sizeSlider.value)));
+        sortBtn.addEventListener("click", startSort);
+        pauseBtn.addEventListener("click", togglePause);
+
+    </script>
+</body>
+</html>
